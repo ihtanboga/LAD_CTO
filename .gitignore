@@ -1,0 +1,10 @@
+# Data and patient-level files never enter this repository
+*.xlsx
+*.xls
+*.csv
+*.rds
+*.RData
+*.docx
+data_derived/
+.DS_Store
+.Rhistory

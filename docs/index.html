@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAD CTO Score</title>
+<meta name="description" content="Estimated risk of technical failure of PCI for a chronic total occlusion of the left anterior descending artery.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231d5fa8'/%3E%3Cpath d='M5 18 H12 M20 18 H27' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Cpath d='M12 18 H20' stroke='%23fff' stroke-width='4' stroke-dasharray='1.5 2.5' opacity='.6'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f3f5f9; --surface: #ffffff; --ink: #122033; --muted: #5a6a7d; --faint: #8795a6; --line: #e1e6ee;
+    --accent: #1d5fa8; --accent-ink: #ffffff; --accent-soft: #e7eff9;
+    --panel: #edf1f6; --panel-line: #dfe5ed;
+    --vessel: #c9323d; --vessel-hi: #f59a9a; --occl: #e6dacb; --occl-d: #b19c80;
+    --calc: #fffaf0; --calc-s: #a08b66; --ghost: #9fadbd; --graft: #16846b;
+    --heart: #f7e1e1; --heart-s: #e5b8b8; --aorta: #e9a1a3;
+    --r1: #fbe6c9; --r2: #f6c283; --r3: #e98a45; --r4: #c4501f;
+    --shadow: 0 1px 2px rgba(18, 32, 51, .04), 0 4px 16px rgba(18, 32, 51, .05);
+    --hero-a: #0f2c4f; --hero-b: #1d5fa8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0c1218; --surface: #141c25; --ink: #e6ecf3; --muted: #9aa8b8; --faint: #6f7e8f; --line: #243140;
+      --accent: #7fb3ee; --accent-ink: #0b1520; --accent-soft: #1a2a3c;
+      --panel: #0f171f; --panel-line: #1f2b38;
+      --vessel: #e2535d; --vessel-hi: #ff9fa0; --occl: #463d33; --occl-d: #8f7c62;
+      --calc: #f4ebd7; --calc-s: #b59f78; --ghost: #5b6a7b; --graft: #3cc49c;
+      --heart: #2b1b21; --heart-s: #5a333b; --aorta: #8a3e45;
+      --r1: #3a2e1d; --r2: #7a5426; --r3: #c0712f; --r4: #ef9257;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 18px rgba(0, 0, 0, .25);
+      --hero-a: #0a1a2c; --hero-b: #123a66;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0c1218; --surface: #141c25; --ink: #e6ecf3; --muted: #9aa8b8; --faint: #6f7e8f; --line: #243140;
+    --accent: #7fb3ee; --accent-ink: #0b1520; --accent-soft: #1a2a3c;
+    --panel: #0f171f; --panel-line: #1f2b38;
+    --vessel: #e2535d; --vessel-hi: #ff9fa0; --occl: #463d33; --occl-d: #8f7c62;
+    --calc: #f4ebd7; --calc-s: #b59f78; --ghost: #5b6a7b; --graft: #3cc49c;
+    --heart: #2b1b21; --heart-s: #5a333b; --aorta: #8a3e45;
+    --r1: #3a2e1d; --r2: #7a5426; --r3: #c0712f; --r4: #ef9257;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 4px 18px rgba(0, 0, 0, .25);
+    --hero-a: #0a1a2c; --hero-b: #123a66;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-feature-settings: "cv11", "ss01";
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+  /* Hero */
+  .hero { background: linear-gradient(135deg, var(--hero-a), var(--hero-b)); color: #fff; padding: 40px 0 88px; position: relative; overflow: hidden; }
+  .hero svg.deco { position: absolute; right: -40px; top: -10px; width: 560px; max-width: 70%; opacity: .16; pointer-events: none; }
+  .kicker { margin: 0 0 10px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 600; opacity: .8; }
+  .hero h1 { margin: 0 0 10px; font-size: clamp(1.9rem, 4vw, 2.7rem); line-height: 1.1; font-weight: 800; letter-spacing: -.02em; }
+  .hero .lede { margin: 0; max-width: 60ch; font-size: 1.02rem; opacity: .9; }
+  .facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .facts span { font-size: .8rem; font-weight: 500; padding: 5px 11px; border-radius: 999px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .18); }
+
+  /* Layout */
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 24px; align-items: start; margin-top: -60px; position: relative; }
+  .group-title { display: flex; align-items: center; gap: 10px; margin: 26px 0 12px; font-size: .78rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .group-title:first-child { margin-top: 0; color: #fff; opacity: .85; }
+  .group-title::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .group-title:first-child::after { background: rgba(255, 255, 255, .25); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+
+  /* Variable card */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; }
+  .art { background: var(--panel); border-bottom: 1px solid var(--panel-line); aspect-ratio: 200 / 112; position: relative; }
+  .art svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .art .tag { position: absolute; left: 10px; top: 9px; font-size: .68rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+  .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .head h3 { margin: 0; font-size: .98rem; font-weight: 650; letter-spacing: -.005em; }
+  .read { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .read small { font-size: .78rem; font-weight: 500; color: var(--muted); margin-left: 2px; }
+  .help { margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.45; }
+  .note { font-size: .76rem; color: var(--faint); margin: 0; }
+  .note.warn { color: var(--r4); }
+
+  .seg { display: flex; gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; margin-top: auto; }
+  .seg label { flex: 1; min-width: 0; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span { display: block; text-align: center; padding: 7px 4px; font-size: .82rem; font-weight: 550; border-radius: 7px; cursor: pointer; color: var(--muted); transition: background .15s, color .15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg span:hover { color: var(--ink); }
+  .seg input:checked + span { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); outline: 1.5px solid var(--accent); outline-offset: -1.5px; }
+  .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .num { display: flex; align-items: center; gap: 12px; margin-top: auto; }
+  input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--accent) var(--fill, 50%), var(--line) var(--fill, 50%)); outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, .2); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); cursor: pointer; }
+  input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--accent-soft); }
+  input[type=number] { width: 74px; padding: 7px 8px; font: inherit; font-size: .9rem; font-weight: 600; text-align: right; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
+  input[type=number]:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* Result */
+  .result { position: sticky; top: 16px; }
+  .rcard { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 22px; }
+  .eyebrow { margin: 0; font-size: .78rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .big { display: flex; align-items: baseline; gap: 2px; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+  .big b { font-size: 3.6rem; line-height: 1; font-weight: 800; letter-spacing: -.03em; }
+  .big span { font-size: 1.6rem; font-weight: 700; color: var(--muted); }
+  .succ { margin: 0; font-size: .9rem; color: var(--muted); }
+  .succ b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .scale { margin: 20px 0 6px; position: relative; }
+  .bands { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; height: 10px; }
+  .bands i { border-radius: 2px; }
+  .bands i:first-child { border-radius: 5px 2px 2px 5px; }
+  .bands i:last-child { border-radius: 2px 5px 5px 2px; }
+  .ticks { display: grid; grid-template-columns: repeat(4, 1fr); font-size: .7rem; color: var(--faint); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .ticks span:last-child { display: flex; justify-content: space-between; }
+  .marker { position: absolute; top: -7px; width: 0; height: 0; transform: translateX(-50%); transition: left .35s cubic-bezier(.3, .7, .3, 1); }
+  .marker::before { content: ""; position: absolute; left: -8px; top: 0; width: 16px; height: 24px; border-radius: 8px; background: var(--surface); border: 3px solid var(--ink); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 12px 6px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font-size: .84rem; font-weight: 600; }
+  .pill i { width: 12px; height: 12px; border-radius: 50%; }
+  .obs { margin: 10px 0 0; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+  .drivers { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .drivers h4 { margin: 0 0 10px; font-size: .8rem; font-weight: 650; color: var(--muted); }
+  .drivers ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .drivers li { display: flex; justify-content: space-between; gap: 10px; font-size: .84rem; }
+  .drivers li b { font-variant-numeric: tabular-nums; font-weight: 650; white-space: nowrap; }
+  .drivers li.down b { color: var(--graft); }
+  .drivers .none { color: var(--faint); font-size: .82rem; }
+  .drivers p { margin: 10px 0 0; font-size: .74rem; color: var(--faint); }
+  .actions { display: flex; gap: 8px; margin-top: 18px; }
+  button { font: inherit; font-size: .84rem; font-weight: 600; padding: 9px 14px; border-radius: 9px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  button:hover { border-color: var(--accent); }
+  .caution { margin-top: 14px; font-size: .76rem; color: var(--muted); background: var(--bg); border-radius: 10px; padding: 10px 12px; line-height: 1.5; }
+
+  /* About */
+  .about { margin-top: 48px; }
+  .about h2 { font-size: 1.35rem; margin: 0 0 6px; letter-spacing: -.01em; }
+  .about > p { margin: 0 0 20px; color: var(--muted); max-width: 72ch; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .tile .k { font-size: .76rem; color: var(--muted); font-weight: 600; }
+  .tile .v { font-size: 1.9rem; font-weight: 800; letter-spacing: -.02em; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: .76rem; color: var(--faint); }
+  .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+  .box { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); }
+  .box h3 { margin: 0 0 8px; font-size: .95rem; }
+  .box p, .box li { font-size: .86rem; color: var(--muted); margin: 0 0 8px; }
+  .box ul { margin: 0; padding-left: 18px; }
+  details { margin-top: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
+  summary { cursor: pointer; padding: 16px 20px; font-weight: 650; font-size: .95rem; }
+  details .inner { padding: 0 20px 18px; }
+  .eq { font: 500 .8rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg); border-radius: 10px; padding: 12px 14px; overflow-x: auto; color: var(--ink); }
+  table { width: 100%; border-collapse: collapse; font-size: .84rem; margin-top: 12px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 650; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  th.n { text-align: right; }
+  footer { margin: 40px 0 0; padding: 24px 0 96px; border-top: 1px solid var(--line); font-size: .8rem; color: var(--faint); }
+  footer a, .box a { color: var(--accent); }
+
+  /* Mobile bar */
+  .mini { display: none; }
+  @media (max-width: 960px) {
+    .layout { grid-template-columns: 1fr; }
+    .result { position: static; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mini { display: flex; position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 5; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-radius: 14px; background: var(--ink); color: var(--bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .25); font-size: .84rem; }
+    .mini b { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+    .mini a { color: inherit; font-weight: 600; text-decoration: none; opacity: .8; }
+  }
+  @media (max-width: 640px) {
+    .wrap { padding: 0 16px; }
+    .grid, .cols { grid-template-columns: 1fr; }
+    .hero { padding: 28px 0 80px; }
+  }
+
+  /* Illustration classes */
+  .v { fill: none; stroke: var(--vessel); stroke-linecap: round; stroke-linejoin: round; }
+  .vb { fill: none; stroke: var(--vessel); stroke-linecap: butt; stroke-linejoin: round; }
+  .vh { fill: none; stroke: var(--vessel-hi); stroke-linecap: round; stroke-linejoin: round; opacity: .55; }
+  .vf { fill: var(--vessel); }
+  .oc { fill: none; stroke: var(--occl); stroke-linecap: butt; stroke-linejoin: round; }
+  .ocd { fill: none; stroke: var(--occl-d); stroke-linecap: round; stroke-dasharray: 1.2 3.4; stroke-linejoin: round; }
+  .gh { fill: none; stroke: var(--ghost); stroke-dasharray: 3 3; stroke-width: 1.3; stroke-linecap: round; }
+  .cal { fill: none; stroke: var(--calc); stroke-linecap: round; }
+  .cas { fill: none; stroke: var(--calc-s); stroke-linecap: round; }
+  .cad { fill: var(--calc); stroke: var(--calc-s); stroke-width: 1; }
+  .guide { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 2 3; opacity: .75; }
+  .mk { fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; }
+  .acc { fill: none; stroke: var(--accent); stroke-linecap: round; }
+  .trk { fill: none; stroke: var(--panel-line); stroke-linecap: round; }
+  .graft { fill: none; stroke: var(--graft); stroke-linecap: round; }
+  .graftf { fill: var(--graft); }
+  .heart { fill: var(--heart); stroke: var(--heart-s); stroke-width: 1.3; }
+  .ao { fill: none; stroke: var(--aorta); stroke-linecap: round; }
+  .lbl { font: 500 8.5px Inter, sans-serif; fill: var(--muted); }
+  .lblb { font: 700 11px Inter, sans-serif; fill: var(--ink); }
+  .lblxl { font: 800 24px Inter, sans-serif; fill: var(--ink); letter-spacing: -.02em; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <svg class="deco" viewBox="0 0 560 300" aria-hidden="true">
+    <path d="M0 160 C 90 150, 150 120, 230 130 S 380 190, 560 150" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
+    <path d="M230 130 C 260 80, 300 50, 360 20" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round"/>
+    <path d="M330 170 C 380 220, 430 250, 520 270" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-dasharray="2 9"/>
+  </svg>
+  <div class="wrap">
+    <p class="kicker">Left anterior descending artery · Chronic total occlusion PCI</p>
+    <h1>LAD CTO Score</h1>
+    <p class="lede">Estimates the risk of technical failure of percutaneous coronary intervention for a chronic total occlusion of the LAD, from eleven characteristics known before the procedure.</p>
+    <div class="facts"><span>1,451 procedures</span><span>134 technical failures</span><span>6 centres</span><span>2008 to 2026</span></div>
+  </div>
+</header>
+
+<main class="wrap layout">
+  <section id="inputs" aria-label="Patient and lesion characteristics"></section>
+
+  <aside class="result" id="result" aria-live="polite">
+    <div class="rcard">
+      <p class="eyebrow">Estimated risk of technical failure</p>
+      <div class="big"><b id="risk">–</b><span>%</span></div>
+      <p class="succ">Probability of technical success <b id="succ">–</b></p>
+
+      <div class="scale" aria-hidden="true">
+        <div class="bands"><i style="background:var(--r1)"></i><i style="background:var(--r2)"></i><i style="background:var(--r3)"></i><i style="background:var(--r4)"></i></div>
+        <div class="marker" id="marker"></div>
+        <div class="ticks"><span>0%</span><span>5%</span><span>10%</span><span><em style="font-style:normal">20%</em><em style="font-style:normal">100%</em></span></div>
+      </div>
+
+      <div class="pill"><i id="gdot"></i><span id="gname">–</span></div>
+      <p class="obs" id="gobs"></p>
+
+      <div class="drivers">
+        <h4>Factors present in this patient</h4>
+        <ul id="drivers"></ul>
+        <p>Odds ratios from the model. Age, vessel diameter and occlusion length also enter the estimate.</p>
+      </div>
+
+      <div class="actions"><button type="button" id="reset">Reset to typical values</button></div>
+      <div class="caution">For research and education. The estimate supports, and does not replace, the operator’s judgement. It has not been validated outside the six development centres.</div>
+    </div>
+  </aside>
+</main>
+
+<section class="wrap about" id="about">
+  <h2>About the model</h2>
+  <p>Penalised (ridge) logistic regression developed in 1,451 LAD CTO-PCI procedures from six centres. The outcome is technical failure as recorded in the registry. All predictors are assessed on the diagnostic angiogram or from the clinical history before the procedure.</p>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">Bootstrap, optimism corrected</div><div class="v">0.74</div><div class="s">AUC</div></div>
+    <div class="tile"><div class="k">Internal–external validation</div><div class="v">0.70</div><div class="s">AUC within centre, 95% CI 0.66 to 0.75</div></div>
+    <div class="tile"><div class="k">Temporal validation</div><div class="v">0.73</div><div class="s">AUC after 2022, 95% CI 0.67 to 0.79</div></div>
+    <div class="tile"><div class="k">Calibration slope</div><div class="v">0.94</div><div class="s">Bootstrap, optimism corrected</div></div>
+  </div>
+
+  <div class="cols">
+    <div class="box">
+      <h3>Development data</h3>
+      <ul>
+        <li>1,466 LAD CTO-PCI procedures were recorded. Twelve investment procedures and three failures recorded with TIMI 3 flow and less than 30% residual stenosis were excluded, leaving 1,451 procedures with 134 failures (9.2%).</li>
+        <li>Missing predictor values were handled by multiple imputation (20 data sets); coefficients were pooled across imputations.</li>
+        <li>CTO length and vessel diameter enter as restricted cubic splines (knots 12, 25 and 40 mm; 2.5, 3.0 and 3.5 mm). CC3 was grouped with CC2.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Interpreting the estimate</h3>
+      <ul>
+        <li>Calibration differed between centres. When each group of centres was held out in turn, the observed-to-expected failure ratio ranged from 0.65 to 2.01, so the estimate may be too high or too low for a given centre.</li>
+        <li>Predictions beyond the range of the development data (occlusion length above 40 mm, vessel diameter outside 2.5 to 4.0 mm) rest on few procedures.</li>
+        <li>Analysis code: <a href="https://github.com/ihtanboga/LAD_CTO">github.com/ihtanboga/LAD_CTO</a>.</li>
+      </ul>
+    </div>
+  </div>
+
+  <details>
+    <summary>Model equation</summary>
+    <div class="inner">
+      <div class="eq" id="eq"></div>
+      <table>
+        <thead><tr><th>Term</th><th class="n">Coefficient</th><th class="n">Odds ratio</th></tr></thead>
+        <tbody id="coef"></tbody>
+      </table>
+    </div>
+  </details>
+
+  <footer>LAD CTO Score · ridge logistic regression, 14 parameters · <a href="https://github.com/ihtanboga/LAD_CTO">Source code</a></footer>
+</section>
+
+<div class="mini" aria-hidden="true"><span>Failure risk <b id="mrisk">–</b></span><a href="#result">Details ↓</a></div>
+
+<script src="model.js"></script>
+<script>
+(() => {
+  "use strict";
+  const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
+  const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+
+  /* ---------- drawing helpers ---------- */
+  const tube = (d, w, cls = "v") =>
+    `<path d="${d}" class="${cls}" stroke-width="${w}"/><path d="${d}" class="vh" stroke-width="${Math.max(1, w * 0.28)}"/>`;
+  const occ = (d, w) => `<path d="${d}" class="oc" stroke-width="${w}"/><path d="${d}" class="ocd" stroke-width="${w * 0.42}"/>`;
+  const faint = (inner, o = 0.42) => `<g opacity="${o}">${inner}</g>`;
+  const calcLine = (d, sw) => `<path d="${d}" class="cas" stroke-width="${sw + 1.8}"/><path d="${d}" class="cal" stroke-width="${sw}"/>`;
+  const txt = (x, y, s, cls = "lbl", anchor = "start") => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${s}</text>`;
+  const pt = (cx, cy, r, a) => [cx + r * Math.cos(a * Math.PI / 180), cy + r * Math.sin(a * Math.PI / 180)];
+  const arc = (cx, cy, r, a0, a1) => {
+    const [x0, y0] = pt(cx, cy, r, a0), [x1, y1] = pt(cx, cy, r, a1);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const wave = (x0, y0, x1, y1, amp, halves, steps = 60) => {
+    let d = "";
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      const off = amp * Math.sin(Math.PI * halves * t);
+      const dx = -(y1 - y0), dy = x1 - x0, L = Math.hypot(dx, dy);
+      d += `${i ? "L" : "M"}${(x + off * dx / L).toFixed(2)} ${(y + off * dy / L).toFixed(2)}`;
+    }
+    return d;
+  };
+
+  /* ---------- illustrations (viewBox 200 x 112) ---------- */
+  const ART = {
+    age(v) {
+      const f = clamp((v - 18) / (95 - 18), 0, 1);
+      let s = `<path d="${arc(100, 60, 38, 135, 405)}" class="trk" stroke-width="9"/>`;
+      if (f > 0.002) s += `<path d="${arc(100, 60, 38, 135, 135 + 270 * f)}" class="acc" stroke-width="9"/>`;
+      return s + txt(100, 67, v, "lblxl", "middle") + txt(100, 81, "years", "lbl", "middle") +
+        txt(70, 104, "18", "lbl", "middle") + txt(130, 104, "95", "lbl", "middle");
+    },
+    prior_cabg(v) {
+      const y = 86, w = 11;
+      let s = `<path d="M6 40 Q56 8 128 20" class="ao" stroke-width="18"/><path d="M6 40 Q56 8 128 20" fill="none" stroke="var(--vessel-hi)" stroke-width="4" stroke-linecap="round" opacity=".35"/>`;
+      s += tube(`M8 ${y} H70`, w) + occ(`M70 ${y} H112`, w) + faint(tube(`M112 ${y} H194`, w), v ? 0.7 : 0.42);
+      if (v) {
+        s += `<path d="M104 18 C 150 8, 168 46, 150 ${y - 5}" class="graft" stroke-width="4.2"/>`;
+        s += `<path d="M104 18 C 150 8, 168 46, 150 ${y - 5}" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".35"/>`;
+        s += `<circle cx="150" cy="${y - 4}" r="3.6" class="graftf"/>` + txt(166, 46, "graft", "lbl");
+      }
+      return s + txt(30, 52, "aorta", "lbl") + txt(10, y - 12, "LAD", "lbl");
+    },
+    diam(v) {
+      const w = v * 7, y = 58, t = y - w / 2, b = y + w / 2;
+      let s = tube(`M14 ${y} H148`, w);
+      s += `<circle cx="176" cy="${y}" r="${w / 2}" class="vf"/><circle cx="${176 - w * 0.12}" cy="${y - w * 0.12}" r="${w * 0.2}" fill="var(--vessel-hi)" opacity=".45"/>`;
+      s += `<path d="M58 ${t} H138 M58 ${b} H138" class="guide"/>`;
+      s += `<path d="M112 ${t} H124 M112 ${b} H124 M118 ${t + 1} V${b - 1}" class="mk"/>`;
+      return s + txt(118, t - 8, `${v.toFixed(2).replace(/0$/, "")} mm`, "lblb", "middle");
+    },
+    cto_len(v) {
+      const y = 64, w = 12, x0 = 46, x1 = x0 + 6 + Math.min(v, 80) * 1.35;
+      let s = tube(`M8 ${y} H${x0}`, w) + occ(`M${x0} ${y} H${x1}`, w);
+      if (x1 < 192) s += faint(tube(`M${x1} ${y} H194`, w));
+      if (v > 80) { const m = (x0 + x1) / 2; s += `<path d="M${m - 5} ${y + 9} L${m - 1} ${y - 9} M${m + 1} ${y + 9} L${m + 5} ${y - 9}" class="mk"/>`; }
+      s += `<path d="M${x0} ${y - 14} V${y - 19} H${x1} V${y - 14}" class="mk"/>`;
+      return s + txt((x0 + x1) / 2, y - 26, `${v} mm`, "lblb", "middle");
+    },
+    ostial(v) {
+      let s = "";
+      if (v) s += occ("M58 50 L98 62", 11) + faint(tube("M98 62 L140 76 L196 98", 11));
+      else s += tube("M58 50 L98 62", 11) + occ("M98 62 L140 76", 11) + faint(tube("M140 76 L196 98", 11));
+      s += tube("M58 50 Q80 80 92 116", 10) + tube("M4 34 L58 50", 14);
+      if (v) s += `<circle cx="62" cy="51" r="12" class="guide"/>`;
+      return s + txt(12, 24, "LM", "lbl") + txt(170, 82, "LAD", "lbl") + txt(100, 108, "LCx", "lbl");
+    },
+    calc(v) {
+      const y = 58, w = 16, tw = y - w / 2 + 1.5, bw = y + w / 2 - 1.5;
+      let s = tube(`M8 ${y} H56`, w) + occ(`M56 ${y} H150`, w) + faint(tube(`M150 ${y} H194`, w));
+      if (v === 1) s += [[76, tw], [104, bw], [130, tw]].map(([x, yy]) => `<circle cx="${x}" cy="${yy}" r="2.6" class="cad"/>`).join("");
+      if (v === 2) s += calcLine(`M68 ${tw} H98`, 3.6) + calcLine(`M110 ${bw} H136`, 3.6);
+      if (v === 3) s += calcLine(`M58 ${tw} H148`, 4.2) + calcLine(`M58 ${bw} H148`, 4.2);
+      const lab = ["no calcium", "spots", "≤ 50% of reference diameter", "> 50% of reference diameter"][v];
+      return s + txt(100, 94, lab, "lbl", "middle");
+    },
+    stump(v) {
+      const y = 60, w = 16;
+      let s = "";
+      if (v === 2) {
+        s += `<path d="M90 ${y - 8} H168 M90 ${y + 8} H168" class="gh"/>` + faint(tube(`M168 ${y} H194`, w));
+        s += tube(`M80 ${y} Q102 ${y - 2} 110 ${y - 20} T 128 6`, 10) + tube(`M8 ${y} H86`, w);
+        return s + txt(134, 18, "side branch", "lbl") + txt(128, 88, "no visible entry", "lbl", "middle");
+      }
+      s += occ(`M92 ${y} H168`, w) + faint(tube(`M168 ${y} H194`, w));
+      s += tube(`M8 ${y} H92`, w, "vb");
+      if (v === 0) s += `<path d="M91.5 ${y - 8} Q106 ${y - 6} 120 ${y} Q106 ${y + 6} 91.5 ${y + 8} Z" class="vf"/>`;
+      if (v === 1) s += `<path d="M92 ${y - 11} V${y + 11}" class="mk" opacity=".55"/>`;
+      return s + txt(v === 0 ? 106 : 92, 88, v === 0 ? "tapered entry" : "flat entry", "lbl", "middle");
+    },
+    bend45(v) {
+      const y = 86, w = 12, bx = 104, th = (v ? 62 : 22) * Math.PI / 180;
+      const ex = bx + 54 * Math.cos(th), ey = y - 54 * Math.sin(th);
+      const dx = ex + 26 * Math.cos(th), dy = ey - 26 * Math.sin(th);
+      let s = `<path d="M${bx} ${y} H${bx + 60}" class="guide"/>`;
+      s += tube(`M8 ${y} H66`, w) + occ(`M66 ${y} L${bx} ${y} L${ex} ${ey}`, w) + faint(tube(`M${ex} ${ey} L${dx} ${dy}`, w));
+      const ax = bx + 26 * Math.cos(th), ay = y - 26 * Math.sin(th);
+      s += `<path d="M${bx + 26} ${y} A26 26 0 0 0 ${ax} ${ay}" class="acc" stroke-width="2"/>`;
+      const lx = bx + 40 * Math.cos(th / 2), ly = y - 40 * Math.sin(th / 2) + 4;
+      return s + txt(lx + 4, ly, v ? "≥ 45°" : "< 45°", "lblb");
+    },
+    tort(v) {
+      const y = 58, w = 11, amp = [0, 6, 13, 20][v], halves = [0, 2, 3, 4][v];
+      const d = v ? wave(8, y, 130, y, amp, halves, 120) : `M8 ${y} H130`;
+      let s = tube(d, w) + occ(`M130 ${y} H166`, w) + faint(tube(`M166 ${y} H194`, w));
+      return s + txt(68, 104, "proximal vessel", "lbl", "middle") + txt(148, 80, "CTO", "lbl", "middle");
+    },
+    opac(v) {
+      const y = 56, w = 13;
+      let s = tube(`M8 ${y} H78`, w) + occ(`M78 ${y} H122`, w);
+      const dist = tube(`M148 ${y} Q156 ${y - 6} 164 ${y - 22}`, 6) + tube(`M172 ${y} Q180 ${y + 8} 188 ${y + 24}`, 6) + tube(`M122 ${y} H194`, w);
+      if (v === 0) s += dist;
+      if (v === 1) s += faint(dist, 0.3);
+      if (v === 2) s += `<path d="M122 ${y - 6.5} H194 M122 ${y + 6.5} H194" class="gh"/>`;
+      return s + txt(40, 84, "proximal", "lbl", "middle") + txt(158, 96, "distal", "lbl", "middle");
+    },
+    cc(v) {
+      const yt = 26, yb = 94, w = 11;
+      let s = "";
+      const ch = [[138, 150], [168, 178]];
+      ch.forEach(([xa, xb]) => {
+        if (v === 0) s += `<path d="${wave(xa, yb - 4, xb, yt + 4, 3, 7)}" class="gh"/>`;
+        if (v === 1) s += `<path d="${wave(xa, yb - 4, xb, yt + 4, 3.5, 9, 120)}" class="v" stroke-width="1.3"/>`;
+        if (v === 2) s += tube(wave(xa, yb - 4, xb, yt + 4, 7, 2), 3.4);
+        if (v === 3) s += tube(wave(xa, yb - 4, xb, yt + 4, 6, 1.5), 5);
+      });
+      s += tube(`M8 ${yt} H70`, w) + occ(`M70 ${yt} H118`, w) + faint(tube(`M118 ${yt} H194`, w), v === 0 ? 0.25 : 0.55);
+      s += tube(`M8 ${yb} H194`, w);
+      const lab = ["no continuous connection", "thread-like", "side-branch-like", "large, treated as CC2"][v];
+      return s + txt(10, 46, "LAD", "lbl") + txt(10, 84, "donor artery", "lbl") + txt(12, 65, lab, "lbl");
+    }
+  };
+
+  /* ---------- variables ---------- */
+  const VARS = [
+    { group: "Patient", items: [
+      { id: "age", type: "num", label: "Age", unit: "years", min: 18, max: 95, step: 1, def: 61, help: "Age at the time of the procedure." },
+      { id: "prior_cabg", type: "opt", label: "Previous CABG", opts: ["No", "Yes"], def: 0, help: "Any previous coronary artery bypass surgery." }
+    ]},
+    { group: "Occlusion", items: [
+      { id: "cto_len", type: "num", label: "Occlusion length", unit: "mm", min: 3, max: 100, step: 1, def: 25, typ: [10, 40], help: "Length of the occluded segment." },
+      { id: "diam", type: "num", label: "Vessel diameter", unit: "mm", min: 1.5, max: 5, step: 0.25, def: 3, typ: [2.5, 4], help: "Visual estimate of the vessel diameter at the occlusion." },
+      { id: "ostial", type: "opt", label: "Ostial location", opts: ["No", "Yes"], def: 0, help: "The occlusion begins at the ostium of the LAD." },
+      { id: "stump", type: "opt", label: "Proximal stump", opts: ["Tapered", "Blunt", "No stump"], def: 0, help: "Shape of the proximal entry into the occlusion." },
+      { id: "calc", type: "opt", label: "Calcification", opts: ["None", "Mild", "Moderate", "Severe"], def: 0, help: "Only severe calcification (more than 50% of the reference diameter) changes the estimate." },
+      { id: "bend45", type: "opt", label: "Bend within the occlusion", opts: ["< 45°", "≥ 45°"], def: 0, help: "Bend of 45 degrees or more within the occluded segment." }
+    ]},
+    { group: "Vessel and collaterals", items: [
+      { id: "tort", type: "opt", label: "Proximal tortuosity", opts: ["Straight", "Slight", "Moderate", "Severe"], def: 0, help: "Tortuosity of the vessel proximal to the occlusion. Moderate and severe are treated alike." },
+      { id: "opac", type: "opt", label: "Distal opacification", opts: ["Good", "Faint", "Not visible"], def: 1, help: "Filling of the distal vessel compared with the proximal vessel. Faint and not visible are treated alike." },
+      { id: "cc", type: "opt", label: "Collateral connection grade", opts: ["CC0", "CC1", "CC2", "CC3"], def: 1, help: "Werner collateral connection grade. CC2 or higher lowers the estimate slightly." }
+    ]}
+  ];
+  const ALL = VARS.flatMap((g) => g.items);
+  const state = Object.fromEntries(ALL.map((v) => [v.id, v.def]));
+
+  /* ---------- build the form ---------- */
+  const root = document.getElementById("inputs");
+  VARS.forEach((g, gi) => {
+    root.insertAdjacentHTML("beforeend", `<h2 class="group-title">${g.group}</h2><div class="grid" id="g${gi}"></div>`);
+    const grid = document.getElementById(`g${gi}`);
+    g.items.forEach((v) => {
+      const ctrl = v.type === "num"
+        ? `<div class="num"><input type="range" id="${v.id}_r" min="${v.min}" max="${v.max}" step="${v.step}" value="${v.def}" aria-label="${v.label}">
+             <input type="number" id="${v.id}_n" min="${v.min}" max="${v.max}" step="${v.step}" value="${v.def}" aria-label="${v.label}, ${v.unit}"></div>`
+        : `<div class="seg" role="radiogroup" aria-label="${v.label}">${v.opts.map((o, i) =>
+            `<label><input type="radio" name="${v.id}" value="${i}"${i === v.def ? " checked" : ""}><span>${o}</span></label>`).join("")}</div>`;
+      grid.insertAdjacentHTML("beforeend", `
+        <article class="card">
+          <div class="art"><svg viewBox="0 0 200 112" id="${v.id}_art" role="img" aria-label="Illustration: ${v.label}"></svg></div>
+          <div class="body">
+            <div class="head"><h3>${v.label}</h3>${v.type === "num" ? `<span class="read" id="${v.id}_read"></span>` : ""}</div>
+            <p class="help">${v.help}</p>
+            ${v.typ ? `<p class="note" id="${v.id}_note"></p>` : ""}
+            ${ctrl}
+          </div>
+        </article>`);
+    });
+  });
+
+  const setFill = (r) => r.style.setProperty("--fill", `${(100 * (r.value - r.min)) / (r.max - r.min)}%`);
+  ALL.forEach((v) => {
+    if (v.type === "num") {
+      const r = document.getElementById(`${v.id}_r`), n = document.getElementById(`${v.id}_n`);
+      r.addEventListener("input", () => { n.value = r.value; state[v.id] = +r.value; update(); });
+      n.addEventListener("input", () => {
+        const x = parseFloat(n.value);
+        if (Number.isFinite(x)) { state[v.id] = clamp(x, v.min, v.max); r.value = state[v.id]; update(); }
+      });
+      n.addEventListener("change", () => { n.value = state[v.id]; });
+    } else {
+      document.querySelectorAll(`input[name="${v.id}"]`).forEach((el) =>
+        el.addEventListener("change", () => { state[v.id] = +el.value; update(); }));
+    }
+  });
+
+  /* ---------- result ---------- */
+  const GROUPS = [
+    { max: 0.05, name: "Low: below 5%", col: "var(--r1)", obs: "30 of 496 procedures (6.0%)" },
+    { max: 0.10, name: "5% to less than 10%", col: "var(--r2)", obs: "36 of 522 procedures (6.9%)" },
+    { max: 0.20, name: "10% to less than 20%", col: "var(--r3)", obs: "30 of 281 procedures (10.7%)" },
+    { max: 1.01, name: "High: 20% or more", col: "var(--r4)", obs: "38 of 152 procedures (25.0%)" }
+  ];
+  const FACTORS = [
+    ["ostial", "Ostial location"], ["calc_sev", "Severe calcification"], ["stump_blunt", "Blunt stump"],
+    ["stump_none", "No stump"], ["bend45", "Bend ≥ 45°"], ["opac_poor", "Poor distal opacification"],
+    ["tort_ms", "Moderate or severe tortuosity"], ["prior_cabg", "Previous CABG"], ["cc2", "Collateral grade CC2 or CC3"]
+  ];
+  const pos = (p) => {
+    const e = [0, .05, .10, .20, 1];
+    for (let i = 0; i < 4; i++) if (p < e[i + 1] || i === 3) return 25 * i + 25 * clamp((p - e[i]) / (e[i + 1] - e[i]), 0, 1);
+  };
+
+  function update() {
+    const p = LADCTO.failureRisk(state), t = LADCTO.terms(state);
+    document.getElementById("risk").textContent = f1(100 * p);
+    document.getElementById("mrisk").textContent = `${f1(100 * p)}%`;
+    document.getElementById("succ").textContent = `${f1(100 * (1 - p))}%`;
+    document.getElementById("marker").style.left = `${clamp(pos(p), 2, 98)}%`;
+    const g = GROUPS.find((x) => p < x.max);
+    document.getElementById("gname").textContent = g.name;
+    document.getElementById("gdot").style.background = g.col;
+    document.getElementById("gobs").textContent = `When centres were held out in turn, ${g.obs} predicted in this group failed.`;
+    const li = FACTORS.filter(([k]) => t[k] === 1).map(([k, lab]) => {
+      const or = Math.exp(LADCTO.B[k]);
+      if (Math.abs(or - 1) < 0.01) return `<li><span>${lab}</span><b style="color:var(--muted)">no effect</b></li>`;
+      return `<li class="${or < 1 ? "down" : ""}"><span>${lab}</span><b>${or < 1 ? "↓" : "↑"} odds × ${or.toFixed(2)}</b></li>`;
+    });
+    document.getElementById("drivers").innerHTML = li.length ? li.join("") : `<li class="none">None of the categorical risk factors</li>`;
+
+    ALL.forEach((v) => {
+      document.getElementById(`${v.id}_art`).innerHTML = ART[v.id](state[v.id]);
+      if (v.type === "num") {
+        const val = v.step < 1 ? state[v.id].toFixed(2).replace(/0$/, "") : state[v.id];
+        document.getElementById(`${v.id}_read`).innerHTML = `${val}<small>${v.unit}</small>`;
+        setFill(document.getElementById(`${v.id}_r`));
+      }
+      if (v.typ) {
+        const note = document.getElementById(`${v.id}_note`), out = state[v.id] < v.typ[0] || state[v.id] > v.typ[1];
+        note.className = out ? "note warn" : "note";
+        note.textContent = out
+          ? `Outside ${v.typ[0]} to ${v.typ[1]} ${v.unit}, where 90% of the development data lie.`
+          : `90% of the development data lie between ${v.typ[0]} and ${v.typ[1]} ${v.unit}.`;
+      }
+    });
+  }
+
+  document.getElementById("reset").addEventListener("click", () => {
+    ALL.forEach((v) => {
+      state[v.id] = v.def;
+      if (v.type === "num") { document.getElementById(`${v.id}_r`).value = v.def; document.getElementById(`${v.id}_n`).value = v.def; }
+      else document.querySelector(`input[name="${v.id}"][value="${v.def}"]`).checked = true;
+    });
+    update();
+  });
+
+  /* ---------- equation ---------- */
+  const B = LADCTO.B;
+  const rows = [
+    ["Intercept", "intercept"], ["Age, per year", "age"], ["Vessel diameter, linear term", "diam"], ["Vessel diameter, spline term", "diam_s2"],
+    ["CTO length, linear term", "cto_len"], ["CTO length, spline term", "len_s2"], ["Ostial location", "ostial"],
+    ["Severe calcification", "calc_sev"], ["Blunt stump (vs tapered)", "stump_blunt"], ["No stump (vs tapered)", "stump_none"],
+    ["Bend ≥ 45°", "bend45"], ["Poor distal opacification", "opac_poor"], ["Moderate or severe proximal tortuosity", "tort_ms"],
+    ["Previous CABG", "prior_cabg"], ["Collateral grade CC2 or CC3 (vs CC0 or CC1)", "cc2"]
+  ];
+  const spline = new Set(["intercept", "diam", "diam_s2", "cto_len", "len_s2"]);
+  document.getElementById("coef").innerHTML = rows.map(([lab, k]) =>
+    `<tr><td>${lab}</td><td class="n">${B[k].toFixed(4)}</td><td class="n">${spline.has(k) ? "–" : Math.exp(B[k]).toFixed(2)}</td></tr>`).join("");
+  document.getElementById("eq").innerHTML =
+    "Risk of failure = 1 / (1 + exp(−LP))<br>LP = β₀ + Σ βᵢ · xᵢ<br><br>" +
+    "Spline term for x with knots k₁ &lt; k₂ &lt; k₃:<br>" +
+    "s(x) = [ (x−k₁)₊³ − (x−k₂)₊³ · (k₃−k₁)/(k₃−k₂) + (x−k₃)₊³ · (k₂−k₁)/(k₃−k₂) ] / (k₃−k₁)²<br>" +
+    "CTO length: k = 12, 25, 40 mm · Vessel diameter: k = 2.5, 3.0, 3.5 mm";
+
+  update();
+})();
+</script>
+</body>
+</html>
