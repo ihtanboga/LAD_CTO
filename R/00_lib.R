@@ -1,5 +1,5 @@
 ################################################################################
-# 00_lib.R  shared functions (Nov15 analysis)
+# 00_lib.R  shared functions (LAD-TOP score, analysis of 1 January 2027)
 # Model: single-equation penalised (ridge) logistic regression, rms::lrm + pentrace
 ################################################################################
 suppressPackageStartupMessages({
@@ -7,8 +7,8 @@ suppressPackageStartupMessages({
 })
 
 ROOT  <- "/Users/apple/Desktop/sefa"
-OUT   <- file.path(ROOT, "Nov15")
-DER   <- file.path(ROOT, "data_derived", "nov15")   # patient-level, not in the repository
+OUT   <- file.path(ROOT, "Jan1")
+DER   <- file.path(ROOT, "data_derived", "jan1")   # patient-level, not in the repository
 TAB   <- file.path(OUT, "tables")
 FIG   <- file.path(OUT, "figures")
 CORES <- max(1, min(10, detectCores() - 1))
@@ -16,21 +16,21 @@ CORES <- max(1, min(10, detectCores() - 1))
 KNOTS   <- c(12, 25, 40)                            # CTO length, outcome-blind p10/p50/p90
 KNOTS_D <- c(2.5, 3.0, 3.5)                         # vessel diameter, outcome-blind p10/p50/p90
 X_MAIN <- c("age", "diam", "diam_s2", "cto_len", "len_s2", "ostial", "calc_sev", "stump_blunt",
-            "stump_none", "bend45", "opac_poor", "tort_ms", "prior_cabg", "cc2")
+            "stump_none", "bend45", "opac_poor", "tort_ms", "prior_cabg", "cc2", "ic_abs")
 X_NOCC <- setdiff(X_MAIN, "cc2")                    # without collateral connection grade
-X_IC   <- c(X_MAIN, "ic_abs")                       # sensitivity: interventional collateral item added
+X_NOIC <- setdiff(X_MAIN, "ic_abs")                 # sensitivity: without the interventional collateral item
 X_PREV <- c("age", "diam", "cto_len", "len_s2", "ostial", "calc_sev", "stump_blunt", "stump_none",
-            "bend45", "opac_poor", "tort_ms", "prior_cabg", "cc_ord")   # earlier specification
-X_EXT  <- c(X_MAIN, "rev_bend", "cont_bend", "cork") # supplementary: channel-level fields
+            "bend45", "opac_poor", "tort_ms", "prior_cabg", "cc_ord", "ic_abs")   # linear diameter, CC grade per grade
+X_EXT  <- c(X_NOIC, "rev_bend", "cont_bend", "cork") # supplementary: channel morphology in place of the item
 X_S1   <- X_MAIN                                    # staged model, stage 1
-X_S2   <- c("age", "cto_len", "ostial", "calc_sev", "opac_poor", "cc2")  # stage 2
+X_S2   <- c("age", "cto_len", "ostial", "calc_sev", "opac_poor", "cc2", "ic_abs")  # stage 2
 PEN_GRID <- c(0, .25, .5, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64)
 
 IMP_BASE <- c("y_fail", "op_year", "age", "sex_male", "bmi", "creat", "diabetes", "htn",
               "prior_mi", "prior_cabg", "cabg_cto", "prior_pci", "prior_attempt", "n_vessel",
               "lvef_cat", "ostial", "in_stent", "bifurc", "cto_len", "diam", "calc_ord",
               "stump_ord", "bend45", "tort_ord", "opac_ord", "dvessel_ord", "cc_ord",
-              "jcto_rec", "euro_rec")
+              "jcto_rec", "euro_rec", "ic_recorded")
 IMP_EXT  <- c(IMP_BASE, "rev_bend", "cont_bend", "cork")
 SCORES   <- c("JCTO", "CASTLE", "PROGRESS", "PROGRESS_noIC", "CL", "ORA", "RECHARGE")
 
@@ -38,8 +38,8 @@ SCORES   <- c("JCTO", "CASTLE", "PROGRESS", "PROGRESS_noIC", "CL", "ORA", "RECHA
 add_features <- function(x, ic) {
   x$len_s2      <- as.numeric(rcspline.eval(x$cto_len, knots = KNOTS, inclx = FALSE, norm = 2))
   x$diam_s2     <- as.numeric(rcspline.eval(x$diam, knots = KNOTS_D, inclx = FALSE, norm = 2))
-  x$cc2         <- as.integer(x$cc_ord >= 2)        # CC2 (incl. CC3) vs CC0 or CC1
-  x$ic_abs      <- 1L - ic                          # no interventional collateral recorded
+  x$cc2         <- as.integer(x$cc_ord >= 2)        # CC2 vs CC0 or CC1
+  x$ic_abs      <- 1L - ic                          # unfavourable interventional collaterals (CC score <2)
   x$calc_sev    <- as.integer(x$calc_ord == 3)
   x$stump_blunt <- as.integer(x$stump_ord == 1)
   x$stump_none  <- as.integer(x$stump_ord == 2)
@@ -161,7 +161,7 @@ run_split <- function(d, test, label, m = 20, maxit = 10, seed = 1, yvar = "y_fa
   } else {
     fits$Main <- fit_pooled(tr, y_tr, X_MAIN); res$Main <- lp_mean(fits$Main, te)
     fits$NoCC <- fit_pooled(tr, y_tr, X_NOCC); res$NoCC <- lp_mean(fits$NoCC, te)
-    fits$IC   <- fit_pooled(tr, y_tr, X_IC);   res$IC   <- lp_mean(fits$IC, te)
+    fits$NoIC <- fit_pooled(tr, y_tr, X_NOIC); res$NoIC <- lp_mean(fits$NoIC, te)
     fits$Prev <- fit_pooled(tr, y_tr, X_PREV); res$Prev <- lp_mean(fits$Prev, te)
     # staged: P(fail) = P(S1) * P(fail | S1); S1 = retrograde used or failure
     s1_tr <- d$s1[!test]

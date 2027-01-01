@@ -1,13 +1,13 @@
 ################################################################################
-# 01_data.R  analysis set for the Nov15 plan
-# Input : data_derived/analysis.rds (from R/01_clean.R) and df.xlsx
-# Output: data_derived/nov15/analysis.rds, tables/flow.csv, tables/channel_ascertainment.csv
+# 01_data.R  analysis set
+# Input : data_derived/jan1/clean.rds (from R/00_clean.R) and df.xlsx
+# Output: data_derived/jan1/analysis.rds, tables/flow.csv, tables/channel_ascertainment.csv
 ################################################################################
-source("/Users/apple/Desktop/sefa/Nov15/R/00_lib.R")
+source("/Users/apple/Desktop/sefa/Jan1/R/00_lib.R")
 suppressPackageStartupMessages(library(readxl))
 dir.create(DER, showWarnings = FALSE, recursive = TRUE)
 
-a   <- as.data.frame(readRDS(file.path(ROOT, "data_derived", "analysis.rds")))
+a   <- as.data.frame(readRDS(file.path(DER, "clean.rds")))
 raw <- as.data.frame(suppressMessages(read_excel(file.path(ROOT, "df.xlsx"), .name_repair = "minimal")))
 nm  <- names(raw); col <- function(x) raw[[which(nm == x)[1]]]
 ix  <- match(a$id, as.integer(col("Valid")))
@@ -20,13 +20,12 @@ a$contradict <- as.integer(a$y_fail == 1 & timi == "TIMI3" & sten %in% c("<10", 
 a$excluded   <- as.integer(a$investment == 1 | a$contradict == 1)
 a$s1         <- as.integer(a$retro == 1 | a$y_fail == 1)   # retrograde used or failure
 a$cc_raw     <- a$cc_ord
-a$cc_ord     <- pmin(a$cc_ord, 2L)                          # CC3 merged into CC2
-a$center     <- factor(a$center, levels = c("C3", "E5", "F6", "B2", "A1", "D4"))
+a$cc_ord     <- pmin(a$cc_ord, 2L)                          # Werner grades are CC0 to CC2; entries of 3 are coded CC2
 # No patient identifier is available: centre + birth date + sex is used as a proxy
 bd <- as.character(col("Birth date"))[ix]
 a$pid <- ifelse(is.na(bd), paste0("u", a$id), paste(a$center, bd, a$sex_male))
 a$complete_main <- complete.cases(a[, c("age", "diam", "cto_len", "ostial", "calc_ord", "stump_ord",
-                                        "bend45", "opac_ord", "tort_ord", "prior_cabg", "cc_ord")])
+                                        "bend45", "opac_ord", "tort_ord", "prior_cabg", "cc_ord", "ic_recorded")])
 
 full <- a                                   # 1,466 procedures, kept for sensitivity analysis
 d    <- a[a$excluded == 0, ]                # primary analysis set
@@ -36,7 +35,7 @@ flow <- data.frame(
   step = c("All LAD CTO-PCI procedures", "Excluded: investment procedure",
            "Excluded: failure recorded with TIMI 3 flow and residual stenosis <30%",
            "Primary analysis set", "Complete records for all model predictors",
-           "CC3 recoded to CC2"),
+           "Collateral grade entered as 3, coded CC2"),
   n = c(nrow(full), sum(full$investment == 1), sum(full$contradict == 1 & full$investment == 0),
         nrow(d), sum(d$complete_main), sum(d$cc_raw == 3, na.rm = TRUE)),
   failures = c(sum(full$y_fail), sum(full$y_fail[full$investment == 1]),
@@ -64,13 +63,19 @@ asc <- do.call(rbind, lapply(levels(d$path), function(p) {
              cont_missing = sum(is.na(x$cont_bend)), ic_unfavourable = sum(x$ic_recorded == 0))
 }))
 write.csv(asc, file.path(TAB, "channel_ascertainment.csv"), row.names = FALSE)
-small <- d$center %in% c("F6", "B2", "A1", "D4")
+small <- d$center %in% paste0("Center-", 3:6)
 asc_c <- aggregate(cbind(n = 1, cork_pos = d$cork) ~ path + grp,
                    data = data.frame(path = d$path, grp = ifelse(small, "Four smaller centres", as.character(d$center))), sum)
 write.csv(asc_c, file.path(TAB, "channel_ascertainment_by_center.csv"), row.names = FALSE)
 
+# Interventional collateral item by recorded corkscrew morphology
+ick <- expand.grid(corkscrew = 0:1, ic_favourable = 0:1)
+ick$n <- mapply(function(k, i) sum(d$cork == k & d$ic_recorded == i), ick$corkscrew, ick$ic_favourable)
+ick$failures <- mapply(function(k, i) sum(d$y_fail[d$cork == k & d$ic_recorded == i]), ick$corkscrew, ick$ic_favourable)
+write.csv(ick, file.path(TAB, "ic_by_corkscrew.csv"), row.names = FALSE)
+
 miss <- data.frame(variable = c("age", "diam", "cto_len", "ostial", "calc_ord", "stump_ord", "bend45", "opac_ord",
-                                "tort_ord", "prior_cabg", "cc_ord"))
+                                "tort_ord", "prior_cabg", "cc_ord", "ic_recorded"))
 miss$n_missing <- sapply(miss$variable, function(v) sum(is.na(d[[v]])))
 miss$pct <- round(100 * miss$n_missing / nrow(d), 1)
 miss$pct_in_failures  <- sapply(miss$variable, function(v) round(100 * mean(is.na(d[[v]][d$y_fail == 1])), 1))

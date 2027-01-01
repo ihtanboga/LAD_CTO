@@ -1,9 +1,8 @@
 ################################################################################
-# 01_clean.R — df.xlsx okunur, değişkenler türetilir, sözlük ve Tablo 1 hazırlanır.
-# Girdi : df.xlsx (Sheet0)
-# Çıktı : data_derived/analysis.rds, outputs/tables/{dictionary,missing_by_center,
-#         flow}.csv
-# Not   : Bu betik yordayıcı-sonlanım ilişkisi hesaplamaz.
+# 00_clean.R  reads the source data and derives the variables
+# Input : df.xlsx (Sheet0)
+# Output: data_derived/jan1/clean.rds
+# No predictor-outcome association is computed here.
 ################################################################################
 suppressPackageStartupMessages({library(readxl); library(dplyr); library(tidyr); library(readr)})
 
@@ -18,7 +17,7 @@ stopifnot(nrow(raw) == 1466, ncol(raw) == 143)
 
 num <- function(x) suppressWarnings(as.numeric(x))
 
-# Excel tarihleri metin okununca seri numarası ya da ISO metni olarak gelir.
+# Dates arrive either as Excel serial numbers or as ISO text.
 parse_date <- function(x) {
   serial <- num(x)
   out <- as.Date(rep(NA_character_, length(x)))
@@ -31,6 +30,10 @@ parse_date <- function(x) {
   out
 }
 
+# Anonymous centre labels, ordered by volume
+CEN <- match(raw$center, names(sort(table(raw$center), decreasing = TRUE)))
+stopifnot(!anyNA(CEN), max(CEN) == 6)
+
 op_date <- parse_date(raw$`Operation date`)
 birth   <- parse_date(raw$`Birth date`)
 age     <- as.numeric(op_date - birth) / 365.25
@@ -38,19 +41,18 @@ age[!is.na(age) & (age < 18 | age > 100)] <- NA
 
 d <- tibble(
   id        = as.integer(raw$Valid),
-  center    = factor(raw$center, levels = c("C3", "E5", "F6", "B2", "A1", "D4")),
-  cluster3  = factor(ifelse(raw$center %in% c("C3", "E5"), raw$center, "Pool"),
-                     levels = c("C3", "E5", "Pool")),
+  center    = factor(paste0("Center-", CEN), levels = paste0("Center-", 1:6)),
+  cluster3  = factor(ifelse(CEN <= 2, paste0("Center-", CEN), "Pool"), levels = c("Center-1", "Center-2", "Pool")),
   op_date   = op_date,
   op_year   = as.integer(format(op_date, "%Y")),
 
-  # Sonlanım: olduğu gibi kabul edilir (investment vakaları dahil).
+  # Outcome as recorded; investment procedures are excluded later in 01_data.R
   y_fail    = as.integer(raw$`Operation success` == "Not successful"),
   wire_cross_fail = case_when(raw$`Wire crossed correctly` == "0" ~ 1L,
                               raw$`Wire crossed correctly` == "1" ~ 0L,
                               TRUE ~ NA_integer_),
 
-  # Klinik
+  # Clinical
   age       = age,
   sex_male  = case_when(raw$Sex == "Male" ~ 1L, raw$Sex == "Female" ~ 0L, TRUE ~ NA_integer_),
   bmi       = num(raw$`BMI (kg/m2)`),
@@ -68,7 +70,7 @@ d <- tibble(
                         raw$`LV global EF` == ">=35%<50%" ~ 1L,
                         raw$`LV global EF` == "<35%" ~ 0L, TRUE ~ NA_integer_),
 
-  # Anjiyografik
+  # Angiographic
   ostial    = as.integer(raw$`CTO location` == "ostial"),
   in_stent  = as.integer(num(raw$`In stent CTO`)),
   bifurc    = as.integer(num(raw$`Bifurcation involvement`)),
@@ -83,7 +85,7 @@ d <- tibble(
                         raw$Stump == "No stump" ~ 2L, TRUE ~ NA_integer_),
   bend45    = case_when(raw$`In CTO bend` == "<45" ~ 0L, raw$`In CTO bend` == ">=45" ~ 1L,
                         TRUE ~ NA_integer_),
-  # "Not applicable" NA_TOKENS ile NA oldu (kullanıcı kararı).
+  # "Not applicable" is treated as missing (NA_TOKENS)
   tort_ord  = case_when(grepl("^Straigh", raw$`Proximal tortuosity`) ~ 0L,
                         grepl("^Slight", raw$`Proximal tortuosity`) ~ 1L,
                         grepl("^Moderate", raw$`Proximal tortuosity`) ~ 2L,
@@ -98,61 +100,31 @@ d <- tibble(
   cc_ord    = case_when(raw$`Collateral circulation` == "CC0" ~ 0L,
                         raw$`Collateral circulation` == "CC1" ~ 1L,
                         raw$`Collateral circulation` == "CC2" ~ 2L,
-                        raw$`Collateral circulation` == "CC3" ~ 3L, TRUE ~ NA_integer_),
+                        raw$`Collateral circulation` == "CC3" ~ 3L,   # not a Werner grade; coded CC2 in 01_data.R
+                        TRUE ~ NA_integer_),
   rev_bend  = as.integer(num(raw[[grep("^Reverse Bend", names(raw))[1]]])),
   cont_bend = as.integer(num(raw[[grep("^Continuous bends", names(raw))[1]]])),
   cork      = as.integer(num(raw[[grep("^Cork", names(raw))[1]]])),
 
-  # Yalnızca PROGRESS-CTO karşılaştırması için; modele ve imputasyona GİRMEZ.
+  # Interventional collaterals from the CC score: 1 = favourable (score >=2), 0 = unfavourable
   ic_recorded = as.integer(num(raw$`İnterventional Collaterals`)),
 
-  # Kayıtlı skorlar (yalnızca yardımcı/duyarlılık)
+  # Recorded scores (auxiliary variables for imputation)
   jcto_rec  = num(raw$`JCTO Score`),
   euro_rec  = num(raw$`Euro CTO Score`)
 )
 
-# Temel doğrulamalar (ön analizle uyum)
+# Basic checks
 stopifnot(sum(d$y_fail) == 148, sum(d$ostial) == 187, sum(d$ic_recorded == 0) == 543,
           sum(is.na(d$stump_ord)) == 195, sum(is.na(d$bend45)) == 178,
           sum(is.na(d$calc_ord)) == 107, sum(is.na(d$cto_len)) == 83)
 
-# Spline düğümleri: sonlanıma bakılmadan dağılımdan (p10, p50, p90).
+# Spline knots: from the distribution, without reference to the outcome (p10, p50, p90)
 len_q <- quantile(d$cto_len, c(.05, .10, .25, .50, .75, .90, .95), na.rm = TRUE)
-cat("CTO uzunluğu yüzdelikleri:\n"); print(len_q)
-cat("Yaş:", round(quantile(d$age, c(.05, .5, .95), na.rm = TRUE), 1), "\n")
-cat("Çap:", quantile(d$diam, c(.05, .5, .95), na.rm = TRUE), "\n")
+cat("CTO length percentiles:\n"); print(len_q)
+cat("Age:", round(quantile(d$age, c(.05, .5, .95), na.rm = TRUE), 1), "\n")
+cat("Diameter:", quantile(d$diam, c(.05, .5, .95), na.rm = TRUE), "\n")
 
-model_vars <- c("age", "diam", "cto_len", "ostial", "calc_ord", "stump_ord", "bend45",
-                "opac_ord", "tort_ord", "prior_cabg", "cc_ord", "rev_bend", "cont_bend", "cork")
-
-miss <- d %>% select(center, all_of(model_vars), dvessel_ord, n_vessel, creat,
-                     jcto_rec, euro_rec) %>%
-  group_by(center) %>% summarise(n = n(), across(everything(), ~ sum(is.na(.x))), .groups = "drop")
-write_csv(miss, file.path(ROOT, "outputs/tables/missing_by_center.csv"))
-
-cc <- complete.cases(d[model_vars])
-flow <- tibble(
-  step = c("Toplam kayıt", "Sonlanım başarısız", "Model değişkenlerinde tam kayıt",
-           "Tam kayıtta olay", "En az bir model değişkeni eksik"),
-  n = c(nrow(d), sum(d$y_fail), sum(cc), sum(d$y_fail[cc]), sum(!cc)))
-write_csv(flow, file.path(ROOT, "outputs/tables/flow.csv")); print(flow)
-
-dict <- tibble(
-  variable = c("y_fail", "age", "diam", "cto_len", "ostial", "calc_ord", "stump_ord", "bend45",
-               "opac_ord", "tort_ord", "prior_cabg", "cc_ord", "rev_bend", "cont_bend", "cork"),
-  source = c("Operation success", "Operation date - Birth date",
-             "Visual estimation vessel diameter (mm)", "CTO length (mm)", "CTO location",
-             "Calcification", "Stump", "In CTO bend", "Distal opacification",
-             "Proximal tortuosity", "Previous CABG", "Collateral circulation",
-             "Reverse Bend in course of collateral", "Continuous bends within course of collateral",
-             "Cork screw"),
-  model_form = c("Sonlanım: 1 = Not successful", "Sürekli, doğrusal (yıl)", "Sürekli, doğrusal (mm)",
-                 "Sürekli, 3 düğümlü rcs (mm)", "1 = ostial", "calc_sev: 3 vs 0-2",
-                 "2 d.f.: tapered / blunt / no stump", "1 = >=45",
-                 "opac_poor: faint veya not visible vs good",
-                 "tort_ms: moderate/severe vs straight/slight", "1 = evet",
-                 "Sıralı, doğrusal (CC0-3)", "1 = evet", "1 = evet", "1 = evet"))
-write_csv(dict, file.path(ROOT, "outputs/tables/dictionary.csv"))
-
-saveRDS(d, file.path(ROOT, "data_derived/analysis.rds"))
-cat("Kaydedildi:", nrow(d), "hasta,", ncol(d), "değişken\n")
+dir.create(file.path(ROOT, "data_derived", "jan1"), showWarnings = FALSE, recursive = TRUE)
+saveRDS(d, file.path(ROOT, "data_derived", "jan1", "clean.rds"))
+cat("Saved:", nrow(d), "procedures,", ncol(d), "variables\n")

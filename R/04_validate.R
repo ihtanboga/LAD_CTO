@@ -2,7 +2,7 @@
 # 04_validate.R  internal-external (3 clusters), leave-one-centre-out (6 centres),
 #                temporal validation; supplementary channel-field model
 ################################################################################
-source("/Users/apple/Desktop/sefa/Nov15/R/00_lib.R")
+source("/Users/apple/Desktop/sefa/Jan1/R/00_lib.R")
 d <- readRDS(file.path(DER, "analysis.rds"))
 iecv <- run_splits(d, splits_iecv3(d));                saveRDS(iecv, file.path(DER, "val_iecv3.rds"))
 loco <- run_splits(d, splits_loco6(d));                saveRDS(loco, file.path(DER, "val_loco6.rds"))

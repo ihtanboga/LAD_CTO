@@ -1,7 +1,7 @@
 ################################################################################
-# 07_report.R  tables (CSV) and figures (PNG + PDF) from the saved analysis objects
+# 07_report.R  tables (CSV) and figures (PNG) from the saved analysis objects
 ################################################################################
-source("/Users/apple/Desktop/sefa/Nov15/R/00_lib.R")
+source("/Users/apple/Desktop/sefa/Jan1/R/00_lib.R")
 suppressPackageStartupMessages({ library(ggplot2); library(patchwork) })
 SEED <- 20261115; set.seed(SEED)
 d    <- readRDS(file.path(DER, "analysis.rds")); fin <- readRDS(file.path(DER, "final.rds"))
@@ -20,14 +20,14 @@ theme_set(theme_minimal(base_size = 11) + theme(panel.grid.minor = element_blank
           legend.position = "bottom", legend.title = element_blank()))
 save_fig <- function(p, name, w, h) {
   ggsave(file.path(FIG, paste0(name, ".png")), p, width = w, height = h, dpi = 300, bg = "white")
-  ggsave(file.path(FIG, paste0(name, ".pdf")), p, width = w, height = h, bg = "white")
 }
 fmt_ci <- function(x) c(est = x[1], lo = x[2], hi = x[3])
 
 ## Bootstrap helpers (rows resampled within stratum) ---------------------------
+psapply <- function(x, f) { r <- mclapply(x, f, mc.cores = CORES); stopifnot(!any(sapply(r, inherits, "try-error"))); simplify2array(r) }
 boot_idx <- function(g) { set.seed(SEED); replicate(NB, unlist(lapply(split(seq_along(g), g), function(r) sample(r, replace = TRUE))), simplify = FALSE) }
 ci_stat <- function(stat, idx) {
-  v <- sapply(idx, stat); est <- stat(seq_along(idx[[1]]))
+  v <- psapply(idx, stat); est <- stat(seq_along(idx[[1]]))
   if (is.null(dim(v))) c(est, quantile(v, c(.025, .975), na.rm = TRUE))
   else cbind(est = est, lo = apply(v, 1, quantile, .025, na.rm = TRUE), hi = apply(v, 1, quantile, .975, na.rm = TRUE))
 }
@@ -66,20 +66,21 @@ t1 <- rbind(
   desc(as.integer(d$cc_ord == 0), "Collateral connection grade CC0", "bin"),
   desc(as.integer(d$cc_ord == 1), "Collateral connection grade CC1", "bin"),
   desc(as.integer(d$cc_ord == 2), "Collateral connection grade CC2", "bin"),
-  desc(d$ic_recorded, "Interventional collateral recorded", "bin"),
+  desc(1L - d$ic_recorded, "Unfavourable interventional collaterals (CC score <2)", "bin"),
   desc(d$retro, "Retrograde approach used", "bin"))
 names(t1)[2:4] <- sprintf(c("All (n=%d)", "Success (n=%d)", "Failure (n=%d)"), c(nrow(d), sum(d$y_fail == 0), sum(d$y_fail == 1)))
 wcsv(t1, "table1_baseline.csv")
 
 ## Table: performance of the main model ---------------------------------------
-small <- c("F6", "B2", "A1", "D4")
-perf_tab <- rbind(
-  do.call(rbind, lapply(levels(iecv$cluster), function(k) perf_row(iecv[iecv$cluster == k, ], "Main",
+small <- paste0("Center-", 3:6)
+perf_all <- function(col) rbind(
+  do.call(rbind, lapply(levels(iecv$cluster), function(k) perf_row(iecv[iecv$cluster == k, ], col,
           paste0("Internal-external: ", ifelse(k == "Pool", "four smaller centres", k), " held out")))),
-  perf_row(iecv, "Main", "Internal-external: all held-out clusters (within-centre AUC)", "center"),
-  perf_row(loco, "Main", "Leave-one-centre-out: all centres (within-centre AUC)", "center"),
-  perf_row(temp, "Main", "Temporal: procedures after 2022"))
-wcsv(perf_tab, "performance.csv")
+  perf_row(iecv, col, "Internal-external: all held-out clusters (within-centre AUC)", "center"),
+  perf_row(loco, col, "Leave-one-centre-out: all centres (within-centre AUC)", "center"),
+  perf_row(temp, col, "Temporal: procedures after 2022"))
+perf_tab <- perf_all("Main"); wcsv(perf_tab, "performance.csv")
+wcsv(perf_all("NoIC"), "performance_noic.csv")          # sensitivity: without the item
 
 ## Table: per-centre calibration, leave-one-centre-out ------------------------
 cen <- do.call(rbind, lapply(levels(loco$center), function(k) {
@@ -104,14 +105,14 @@ alt <- function(pr, col, label) {
 }
 alt_tab <- rbind(alt(e3, "Main", sprintf("Main model (%d parameters)", length(X_MAIN))),
                  alt(e3, "NoCC", sprintf("Without collateral connection grade (%d parameters)", length(X_NOCC))),
-                 alt(e3, "Prev", "Earlier specification (linear diameter, CC grade per grade)"),
+                 alt(e3, "Prev", "Linear diameter and CC grade per grade"),
                  alt(e3, "Staged", "Staged model"),
-                 alt(e3, "IC", "Sensitivity: main model plus interventional collateral item"),
-                 alt(e3, "Extended", "Supplementary: main model plus channel-level fields"))
+                 alt(e3, "NoIC", sprintf("Sensitivity: without interventional collateral item (%d parameters)", length(X_NOIC))),
+                 alt(e3, "Extended", "Supplementary: channel morphology in place of the interventional collateral item"))
 wcsv(alt_tab, "alternative_models.csv")
 
 ## Table: comparison with existing scores -------------------------------------
-sc_lab <- c(JCTO = "J-CTO", CASTLE = "CASTLE (EuroCTO)", PROGRESS = "PROGRESS-CTO (with interventional collateral item)",
+sc_lab <- c(JCTO = "J-CTO", CASTLE = "CASTLE (EuroCTO)", PROGRESS = "PROGRESS-CTO",
             PROGRESS_noIC = "PROGRESS-CTO (without interventional collateral item)", CL = "CL score", ORA = "Modified ORA", RECHARGE = "RECHARGE")
 TH <- c(.10, .15, .20)
 idx3 <- boot_idx(iecv$center)
@@ -123,7 +124,7 @@ cmp <- do.call(rbind, lapply(SCORES, function(s) {
       dLL = unname(perf(y, iecv$Main[i])["logloss"] - perf(y, slp[i])["logloss"]),
       sapply(TH, function(t) net_benefit(y, plogis(iecv$Main[i]), t) - net_benefit(y, plogis(slp[i]), t)))
   }
-  v <- sapply(idx3, st); e <- st(seq_len(nrow(iecv)))
+  v <- psapply(idx3, st); e <- st(seq_len(nrow(iecv)))
   q <- function(k) quantile(v[k, ], c(.025, .975))
   data.frame(score = sc_lab[s], key = s, AUC = e[1], AUC_lo = q(1)[1], AUC_hi = q(1)[2],
              dAUC = e[2], dAUC_lo = q(2)[1], dAUC_hi = q(2)[2], p_dAUC = boot_p(v[2, ]),
@@ -134,21 +135,26 @@ cmp <- do.call(rbind, lapply(SCORES, function(s) {
 cmp$p_holm <- NA; pri <- cmp$key %in% c("JCTO", "CASTLE"); cmp$p_holm[pri] <- p.adjust(cmp$p_dAUC[pri], "holm")
 wcsv(cmp, "score_comparison.csv")
 
-## Table: sensitivity analysis with the interventional collateral item --------
+## Table: sensitivity analysis without the interventional collateral item -----
 ic_st <- function(i) {
   y <- iecv$y[i]; g <- iecv$center[i]; a <- function(v) strat_auc(y, v[i], g)
-  m <- a(iecv$Main); mi <- a(iecv$IC); pn <- a(iecv$PROGRESS_noIC_raw); pi <- a(iecv$PROGRESS_raw)
-  c(m, mi, pn, pi, mi - m, pi - pn, m - pn, mi - pi)
+  ll <- function(v) unname(perf(y, v[i])["logloss"]); nb <- function(v) net_benefit(y, plogis(v[i]), .15)
+  mi <- a(iecv$Main); m <- a(iecv$NoIC); pn <- a(iecv$PROGRESS_noIC_raw); pi <- a(iecv$PROGRESS_raw)
+  j <- a(iecv$JCTO_raw); k <- a(iecv$CASTLE_raw)
+  c(mi, m, pi, pn, mi - m, pi - pn, mi - pi, m - pn, m - j, m - k,
+    ll(iecv$NoIC) - ll(iecv$JCTO_lp), ll(iecv$NoIC) - ll(iecv$CASTLE_lp), nb(iecv$NoIC) - nb(iecv$JCTO_lp), nb(iecv$NoIC) - nb(iecv$CASTLE_lp))
 }
-v <- sapply(idx3, ic_st); e <- ic_st(seq_len(nrow(iecv)))
+v <- psapply(idx3, ic_st); e <- ic_st(seq_len(nrow(iecv)))
 ic_tab <- data.frame(
-  quantity = c("AUC: LAD CTO model", "AUC: LAD CTO model plus interventional collateral item",
-               "AUC: PROGRESS-CTO without interventional collateral item", "AUC: PROGRESS-CTO with interventional collateral item",
-               "Gain from the item: LAD CTO model", "Gain from the item: PROGRESS-CTO",
-               "Difference without the item: LAD CTO model minus PROGRESS-CTO",
-               "Difference with the item: LAD CTO model minus PROGRESS-CTO"),
-  key = c("m", "mi", "pn", "pi", "gain_m", "gain_p", "d_no", "d_ic"),
-  est = e, lo = apply(v, 1, quantile, .025), hi = apply(v, 1, quantile, .975))
+  quantity = c("AUC: LAD-TOP score", "AUC: LAD-TOP model without the item", "AUC: PROGRESS-CTO with the item", "AUC: PROGRESS-CTO without the item",
+               "Gain from the item: LAD-TOP", "Gain from the item: PROGRESS-CTO", "LAD-TOP minus PROGRESS-CTO, both with the item",
+               "LAD-TOP minus PROGRESS-CTO, both without the item", "LAD-TOP without the item minus J-CTO", "LAD-TOP without the item minus CASTLE",
+               "Log loss: without the item minus J-CTO", "Log loss: without the item minus CASTLE",
+               "Net benefit at 15%: without the item minus J-CTO", "Net benefit at 15%: without the item minus CASTLE"),
+  key = c("main", "noic", "pi", "pn", "gain_m", "gain_p", "d_with", "d_without", "noic_jcto", "noic_castle",
+          "ll_jcto", "ll_castle", "nb_jcto", "nb_castle"),
+  est = e, lo = apply(v, 1, quantile, .025), hi = apply(v, 1, quantile, .975), p = NA)
+ic_tab$p[5:10] <- apply(v[5:10, ], 1, boot_p)
 wcsv(ic_tab, "ic_sensitivity.csv")
 
 ## Table: failures of penalty selection (retried, never silently unpenalised) --
@@ -172,7 +178,7 @@ wcsv(sens_tab, "sensitivity.csv")
 ## Table: net benefit ----------------------------------------------------------
 ths <- seq(.05, .35, .01)
 dca <- do.call(rbind, lapply(ths, function(t) data.frame(threshold = t,
-  model = c("LAD CTO model", "J-CTO", "CASTLE", "Treat all as high risk"),
+  model = c("LAD-TOP score", "J-CTO", "CASTLE", "Treat all as high risk"),
   nb = c(net_benefit(iecv$y, plogis(iecv$Main), t), net_benefit(iecv$y, plogis(iecv$JCTO_lp), t),
          net_benefit(iecv$y, plogis(iecv$CASTLE_lp), t), mean(iecv$y) - (1 - mean(iecv$y)) * t / (1 - t)))))
 wcsv(dca, "net_benefit.csv")
@@ -184,14 +190,14 @@ wcsv(data.frame(risk_group = levels(grp), n = as.integer(table(grp)), failures =
 
 ## Extended (channel field) model coefficients, supplementary -----------------
 ef <- ext$fits[[1]]$Extended
-wcsv(data.frame(note = "Coefficients from the training set with cluster C3 held out", term = names(ef$coef), beta = ef$coef,
+wcsv(data.frame(note = "Coefficients from the training set with Center-1 held out", term = names(ef$coef), beta = ef$coef,
                 OR = exp(ef$coef)), "extended_model_coefficients.csv")
 
 ################################ FIGURES ########################################
 ## Figure 2: calibration -------------------------------------------------------
 cal <- rbind(transform(iecv, panel = "All held-out clusters"),
-             transform(iecv, panel = ifelse(cluster == "Pool", "Four smaller centres held out", paste(cluster, "held out"))))
-cal$panel <- factor(cal$panel, levels = c("All held-out clusters", "C3 held out", "E5 held out", "Four smaller centres held out"))
+             transform(iecv, panel = ifelse(cluster == "Pool", "Four smaller centers held out", paste(cluster, "held out"))))
+cal$panel <- factor(cal$panel, levels = c("All held-out clusters", "Center-1 held out", "Center-2 held out", "Four smaller centers held out"))
 cal$p <- plogis(cal$Main)
 f2 <- ggplot(cal, aes(p, y)) +
   geom_abline(slope = 1, intercept = 0, colour = COL["muted"], linetype = 2, linewidth = .4) +
@@ -200,15 +206,15 @@ f2 <- ggplot(cal, aes(p, y)) +
   geom_rug(data = subset(cal, y == 1), sides = "t", alpha = .35, colour = COL["orange"]) +
   facet_wrap(~panel, nrow = 2) + coord_cartesian(xlim = c(0, .6), ylim = c(0, .6)) +
   labs(x = "Predicted risk of technical failure", y = "Observed proportion")
-save_fig(f2, "fig2_calibration", 7, 6.5)
+save_fig(f2, "Figure3_calibration", 7, 6.5)
 
 ## Figure 3: discrimination vs existing scores --------------------------------
 m  <- perf_tab[grepl("all held-out clusters", perf_tab$validation), ]
-mi <- alt_tab[grepl("interventional collateral item", alt_tab$model), ]
-dA <- rbind(data.frame(score = "LAD CTO model", AUC = m$AUC, lo = m$AUC_lo, hi = m$AUC_hi, own = TRUE),
-            data.frame(score = cmp$score, AUC = cmp$AUC, lo = cmp$AUC_lo, hi = cmp$AUC_hi, own = FALSE)[cmp$key != "PROGRESS", ])
-dB <- rbind(data.frame(score = "LAD CTO model plus interventional collateral item", AUC = mi$AUC, lo = mi$AUC_lo, hi = mi$AUC_hi, own = TRUE),
-            data.frame(score = cmp$score, AUC = cmp$AUC, lo = cmp$AUC_lo, hi = cmp$AUC_hi, own = FALSE)[cmp$key == "PROGRESS", ])
+mi <- alt_tab[grepl("^Sensitivity", alt_tab$model), ]
+dA <- rbind(data.frame(score = "LAD-TOP score", AUC = m$AUC, lo = m$AUC_lo, hi = m$AUC_hi, own = TRUE),
+            data.frame(score = cmp$score, AUC = cmp$AUC, lo = cmp$AUC_lo, hi = cmp$AUC_hi, own = FALSE)[cmp$key != "PROGRESS_noIC", ])
+dB <- rbind(data.frame(score = "LAD-TOP model without interventional collateral item", AUC = mi$AUC, lo = mi$AUC_lo, hi = mi$AUC_hi, own = TRUE),
+            data.frame(score = cmp$score, AUC = cmp$AUC, lo = cmp$AUC_lo, hi = cmp$AUC_hi, own = FALSE)[cmp$key == "PROGRESS_noIC", ])
 auc_panel <- function(x, title, xlab) {
   x$score <- factor(x$score, levels = x$score[order(x$AUC)])
   ggplot(x, aes(AUC, score, colour = own)) + geom_vline(xintercept = .5, colour = COL["muted"], linetype = 2, linewidth = .4) +
@@ -218,20 +224,20 @@ auc_panel <- function(x, title, xlab) {
     scale_x_continuous(limits = c(.45, .9), breaks = seq(.5, .9, .1)) + labs(x = xlab, y = NULL, title = title) +
     theme(plot.title.position = "plot")
 }
-f3 <- auc_panel(dA, "A. Pre-procedural information only (primary analysis)", NULL) /
-      auc_panel(dB, "B. Sensitivity analysis: interventional collateral item included",
-                "Within-centre AUC in held-out clusters (95% CI)") + plot_layout(heights = c(nrow(dA), nrow(dB)))
-save_fig(f3, "fig3_discrimination", 7.4, 5)
+f3 <- auc_panel(dA, "A. Primary analysis", NULL) /
+      auc_panel(dB, "B. Sensitivity analysis: interventional collateral item excluded",
+                "Within-center AUC in held-out clusters (95% CI)") + plot_layout(heights = c(nrow(dA), nrow(dB)))
+save_fig(f3, "Figure2_discrimination", 7.4, 5)
 
 ## Figure 4: decision curve ----------------------------------------------------
-dca$model <- factor(dca$model, levels = c("LAD CTO model", "J-CTO", "CASTLE", "Treat all as high risk"))
+dca$model <- factor(dca$model, levels = c("LAD-TOP score", "J-CTO", "CASTLE", "Treat all as high risk"))
 f4 <- ggplot(dca, aes(threshold, nb, colour = model, linetype = model)) + geom_hline(yintercept = 0, colour = COL["muted"], linewidth = .4) +
   geom_line(linewidth = .8) +
   scale_colour_manual(values = unname(c(COL["blue"], COL["orange"], COL["aqua"], COL["muted"]))) +
   scale_linetype_manual(values = c(1, 1, 1, 2)) + coord_cartesian(ylim = c(-.02, .06)) +
   scale_x_continuous(labels = function(x) paste0(round(100 * x), "%")) +
   labs(x = "Threshold probability of technical failure", y = "Net benefit")
-save_fig(f4, "fig4_decision_curve", 7, 4.2)
+save_fig(f4, "Figure4_decision_curve", 7, 4.2)
 
 ## Figure 5: nomogram (pooled penalised coefficients) -------------------------
 x1 <- fin$sets[[1]]
@@ -240,21 +246,19 @@ nd <- data.frame(y = d$y_fail, Age = x1$age, Diameter = x1$diam, Length = x1$cto
                  Ostial = factor(x1$ostial, 0:1, c("No", "Yes")), Calcification = factor(x1$calc_sev, 0:1, c("Not severe", "Severe")),
                  Stump = factor(x1$stump_ord, 0:2, c("Tapered", "Blunt", "None")), Bend = factor(x1$bend45, 0:1, c("<45", ">=45")),
                  Opacification = factor(x1$opac_poor, 0:1, c("Good", "Poor")), Tortuosity = factor(x1$tort_ms, 0:1, c("None or mild", "Moderate or severe")),
-                 CABG = factor(x1$prior_cabg, 0:1, c("No", "Yes")))
+                 CABG = factor(x1$prior_cabg, 0:1, c("No", "Yes")), IC = factor(x1$ic_abs, 0:1, c("Favourable", "Unfavourable")))
 label(nd$Age) <- "Age (years)"; label(nd$Diameter) <- "Vessel diameter (mm)"; label(nd$Length) <- "CTO length (mm)"
 label(nd$Ostial) <- "Ostial location"; label(nd$Calcification) <- "Calcification"; label(nd$Stump) <- "Proximal stump"
 label(nd$Bend) <- "In-lesion bend (degrees)"; label(nd$Opacification) <- "Distal opacification"
-label(nd$Tortuosity) <- "Proximal tortuosity"; label(nd$CABG) <- "Previous CABG"; label(nd$CC) <- "Collateral connection grade"
+label(nd$Tortuosity) <- "Proximal tortuosity"; label(nd$CABG) <- "Previous CABG"; label(nd$CC) <- "Collateral connection grade"; label(nd$IC) <- "Interventional collaterals"
 dd <- datadist(nd); options(datadist = "dd")
-nf <- lrm(y ~ Age + rcs(Diameter, KNOTS_D) + rcs(Length, KNOTS) + Ostial + Calcification + Stump + Bend + Opacification + Tortuosity + CABG + CC,
+nf <- lrm(y ~ Age + rcs(Diameter, KNOTS_D) + rcs(Length, KNOTS) + Ostial + Calcification + Stump + Bend + Opacification + Tortuosity + CABG + CC + IC,
           data = nd, penalty = fin$fit$penalty)
 stopifnot(length(coef(nf)) == length(fin$fit$coef)); nf$coefficients[] <- fin$fit$coef   # same column order as X_MAIN
 nom <- nomogram(nf, fun = plogis, funlabel = "Risk of technical failure", fun.at = c(.01, .02, .05, .1, .2, .3, .5, .7),
                 Length = c(5, 10, 15, 20, 25, 30, 40, 50, 60), Age = seq(30, 90, 10), Diameter = seq(2, 4.5, .5), lp = FALSE)
-for (dev in c("png", "pdf")) {
-  if (dev == "png") png(file.path(FIG, "fig5_nomogram.png"), 2400, 2100, res = 300) else pdf(file.path(FIG, "fig5_nomogram.pdf"), 8, 7)
-  par(mar = c(1, 1, 1, 1)); plot(nom, xfrac = .38, cex.axis = .7, cex.var = .8, lmgp = .25); dev.off()
-}
+png(file.path(FIG, "FigureS5_nomogram.png"), 2400, 2250, res = 300)
+par(mar = c(1, 1, 1, 1)); plot(nom, xfrac = .38, cex.axis = .7, cex.var = .8, lmgp = .25); dev.off()
 
 ## Supplementary figure: CTO length and vessel diameter effects ---------------
 fl <- lapply(fin$sets, fit_lrm, y = d$y_fail, vars = X_MAIN, penalty = fin$fit$penalty)
@@ -271,7 +275,7 @@ or_plot <- function(z, xlab, title) ggplot(z, aes(x, or)) + geom_hline(yintercep
   scale_y_log10() + labs(x = xlab, y = "Odds ratio for technical failure", title = title)
 fs1 <- or_plot(curve_or(5:60, 15, KNOTS, c("cto_len", "len_s2")), "CTO length (mm)", "A. CTO length (reference 15 mm)") +
        or_plot(curve_or(seq(2, 4.5, .05), 3, KNOTS_D, c("diam", "diam_s2")), "Vessel diameter (mm)", "B. Vessel diameter (reference 3.0 mm)")
-save_fig(fs1, "figS1_length_effect", 9, 4)
+save_fig(fs1, "FigureS1_length_diameter", 9, 4)
 
 ## Supplementary figure: per-centre observed/expected ratio -------------------
 cd <- cen[cen$center %in% levels(loco$center), ]
@@ -280,7 +284,7 @@ fs2 <- ggplot(cd, aes(OE, lab)) + geom_vline(xintercept = 1, colour = COL["muted
   geom_errorbarh(aes(xmin = OE_lo, xmax = OE_hi), height = 0, linewidth = .7, colour = COL["blue"]) +
   geom_point(size = 2.6, colour = COL["blue"]) + scale_x_log10(breaks = c(.25, .5, 1, 2, 4)) +
   labs(x = "Observed / expected failures when the centre is held out (95% CI, log scale)", y = NULL)
-save_fig(fs2, "figS2_center_OE", 7, 3.4)
+save_fig(fs2, "FigureS2_center_OE", 7, 3.4)
 
 ## Supplementary figure: recording of corkscrew channel by pathway ------------
 asc <- read.csv(file.path(TAB, "channel_ascertainment.csv"))
@@ -289,5 +293,5 @@ fs3 <- ggplot(asc, aes(pathway, pct)) + geom_col(fill = COL["blue"], width = .55
   geom_text(aes(label = sprintf("%d/%d (%.1f%%)", cork_pos, n, pct)), vjust = -.5, size = 3.3, colour = COL["ink"]) +
   scale_y_continuous(limits = c(0, 100), labels = function(x) paste0(x, "%")) +
   labs(x = NULL, y = "Corkscrew channel recorded as present")
-save_fig(fs3, "figS3_channel_recording", 7, 4)
+save_fig(fs3, "FigureS3_channel_recording", 7, 4)
 cat("report done\n")

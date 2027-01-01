@@ -1,7 +1,7 @@
 ################################################################################
 # 02_samplesize.R  Riley criteria: parameter budget for the primary analysis set
 ################################################################################
-source("/Users/apple/Desktop/sefa/Nov15/R/00_lib.R")
+source("/Users/apple/Desktop/sefa/Jan1/R/00_lib.R")
 suppressPackageStartupMessages(library(pmsampsize))
 d <- readRDS(file.path(DER, "analysis.rds")); n <- nrow(d); prev <- mean(d$y_fail)
 res <- do.call(rbind, lapply(c(.70, .72, .75, .78), function(C) {

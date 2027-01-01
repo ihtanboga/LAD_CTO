@@ -1,7 +1,7 @@
 ################################################################################
 # 06_sensitivity.R  sensitivity analyses (3-cluster internal-external validation)
 ################################################################################
-source("/Users/apple/Desktop/sefa/Nov15/R/00_lib.R")
+source("/Users/apple/Desktop/sefa/Jan1/R/00_lib.R")
 d <- readRDS(file.path(DER, "analysis.rds")); full <- readRDS(file.path(DER, "full.rds"))
 out <- list()
 out$all1466 <- run_splits(full, splits_iecv3(full))                       # 15 exclusions restored
